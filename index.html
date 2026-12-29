@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Claude Desktop fixed-version check</title>
+<style>
+  :root { --bg:#0e0e10; --panel:#17171b; --gold:#d4af37; --text:#ececec; --muted:#a8a8ad; --ok:#5fd08a; --bad:#ff7a6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.55 system-ui,sans-serif; }
+  main { max-width:34rem; margin:0 auto; padding:2rem 1rem 3rem; }
+  h1 { color:var(--gold); font-size:1.5rem; line-height:1.25; margin:0 0 .5rem; }
+  p { margin:.5rem 0; }
+  label { display:block; color:var(--gold); margin:1rem 0 .3rem; }
+  select, input, button { width:100%; font:inherit; padding:.65rem .75rem; border-radius:6px; }
+  select, input { background:var(--panel); color:var(--text); border:1px solid #5a4d22; }
+  button { margin-top:1rem; background:var(--gold); color:#14120a; border:0; font-weight:700; cursor:pointer; }
+  :focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  #result { margin-top:1.25rem; padding:1rem; background:var(--panel); border:1px solid #5a4d22; border-left-width:6px; border-radius:6px; overflow-wrap:anywhere; }
+  #result.fixed { border-color:var(--ok); }
+  #result.update { border-color:var(--bad); }
+  #result.invalid { border-color:var(--gold); border-style:dashed; }
+  #headline { font-size:1.25rem; font-weight:700; margin:0 0 .25rem; }
+  .fixed #headline { color:var(--ok); }
+  .update #headline { color:var(--bad); }
+  .invalid #headline { color:var(--gold); }
+  .note { color:var(--muted); font-size:.9rem; }
+  .caveat { border-top:1px solid #5a4d22; margin-top:1.5rem; padding-top:1rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Is this Claude Desktop version fixed?</h1>
+  <p>Compare your installed version with the fixed version for your release channel after the fraud-prevention test. This page runs in your browser and sends nothing.</p>
+
+  <form id="form">
+    <label for="channel">Release channel</label>
+    <select id="channel">
+      <option value="stable">stable</option>
+      <option value="latest">latest</option>
+      <option value="staggered">staggered</option>
+    </select>
+    <label for="version">Installed version</label>
+    <input id="version" type="text" inputmode="decimal" autocomplete="off" placeholder="example: 20.3155.1">
+    <button type="submit">Check</button>
+  </form>
+
+  <section id="result" aria-live="polite">
+    <p id="headline">No check yet</p>
+    <p id="detail">Enter your version and press Check.</p>
+  </section>
+
+  <p class="note">Version numbers shown as examples, such as the one in the empty input box, are sample values and were not read from your computer.</p>
+
+  <p class="caveat">This page only compares version numbers. It cannot look at your files. A file named Umber Finch or <code>umber-finch.bin</code> on disk does not prove that the check ran or that data was collected.</p>
+  <p class="note">Source: https://support.claude.com/en/articles/19289096-removing-a-fraud-prevention-test-from-claude</p>
+</main>
+<script>
+  var FIXED_VERSIONS = { "stable": "20.3155.2", "latest": "20.9373.0", "staggered": "19.39161.8" };
+
+  function parseVersion(text) {
+    var match = /^([0-9]{1,9})\.([0-9]{1,9})\.([0-9]{1,9})$/.exec(text.trim());
+    return match ? match.slice(1).map(Number) : null;
+  }
+
+  function isFixed(version, channel) {
+    var have = parseVersion(version);
+    if (!have) return null;
+    var need = parseVersion(FIXED_VERSIONS[channel]);
+    for (var i = 0; i < 3; i++) {
+      if (have[i] !== need[i]) return have[i] > need[i];
+    }
+    return true;
+  }
+
+  function show(state, headline, detail) {
+    document.getElementById("result").className = state;
+    document.getElementById("headline").textContent = headline;
+    document.getElementById("detail").textContent = detail;
+  }
+
+  function check() {
+    var channel = document.getElementById("channel").value;
+    var version = document.getElementById("version").value.trim();
+    var fixed = isFixed(version, channel);
+    var target = FIXED_VERSIONS[channel] + " or higher on the " + channel + " channel";
+    if (fixed === null) {
+      show("invalid", "Not a version number", "Enter three numbers separated by dots, such as 20.3155.2 (an example).");
+    } else if (fixed) {
+      show("fixed", "✓ Fixed version", version + " meets the requirement: " + target + ".");
+    } else {
+      show("update", "! Update needed", version + " is older than the requirement: " + target + ".");
+    }
+  }
+
+  document.getElementById("form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    check();
+  });
+
+  // A result must never describe inputs that have since changed.
+  ["channel", "version"].forEach(function (id) {
+    document.getElementById(id).addEventListener("input", function () {
+      show("", "No check yet", "Press Check to compare the values above.");
+    });
+  });
+</script>
+</body>
+</html>
